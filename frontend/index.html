@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prévision des Flux Financiers Journaliers — Tableau de Bord</title>
+<link rel="icon" type="image/png" href="frontend/1665565601416.jpg">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+:root{
+  --bg:#0d1117;--panel:#161b22;--panel2:#1c2128;--brd:#30363d;--brd2:#21262d;
+  --txt:#e6edf3;--mut:#8b949e;
+  --rec:#3fb950;--dep:#f78166;--sol:#ffa657;--pur:#bc8cff;
+  --ok:#3fb950;--warn:#ffa657;--crit:#f85149;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;min-height:100vh;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.6}}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 0 0 rgba(63,185,80,.4)}60%{box-shadow:0 0 0 10px rgba(63,185,80,0)}}
+@keyframes pulseRed{0%,100%{box-shadow:0 0 0 0 rgba(248,81,73,.4)}60%{box-shadow:0 0 0 10px rgba(248,81,73,0)}}
+.anim-fade{animation:fadeUp .45s ease both;}
+header{
+  background:linear-gradient(135deg,var(--panel) 0%,var(--panel2) 60%,var(--bg) 100%);
+  border-bottom:1px solid var(--brd);padding:10px 24px;
+  position:sticky;top:0;z-index:200;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.hdr-left{display:flex;align-items:center;gap:14px;}
+.logo-wrap{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.logo-img{width:40px;height:40px;border-radius:8px;object-fit:contain;border:1.5px solid rgba(88,166,255,.3);box-shadow:0 2px 12px rgba(13,95,168,.4);background:#fff;}
+.logo-sep{width:1px;height:32px;background:var(--brd);margin:0 12px;flex-shrink:0;}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulseDot 2s infinite;}
+.hdr-title{font-size:14px;font-weight:700;letter-spacing:-.3px;}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.period-btn{background:transparent;border:1px solid var(--brd);color:var(--mut);border-radius:6px;padding:4px 11px;cursor:pointer;font-size:11px;font-weight:600;transition:all .18s;}
+.period-btn.active,.period-btn:hover{border-color:var(--rec);color:var(--rec);background:rgba(63,185,80,.1);}
+.main{padding:16px 24px;max-width:1400px;margin:0 auto;}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px;}
+@media(max-width:900px){.kpi-grid{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:600px){.kpi-grid{grid-template-columns:1fr;}}
+.kpi-card{background:var(--panel);border:1px solid var(--brd);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden;cursor:default;transition:transform .2s,box-shadow .2s;border-left:3px solid transparent;}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(0,0,0,.35);}
+.kpi-glow{position:absolute;top:-30px;right:-30px;width:90px;height:90px;border-radius:50%;opacity:.06;filter:blur(24px);}
+.kpi-label{color:var(--mut);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.kpi-icon{font-size:13px;}
+.kpi-value{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:3px;}
+.kpi-unit{font-size:10px;color:var(--mut);font-weight:400;margin-left:4px;}
+.kpi-delta{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;}
+.kpi-delta.up{color:var(--ok);}.kpi-delta.dn{color:var(--crit);}
+.delta-arrow{font-size:12px;}
+.kpi-sub{font-size:10px;color:var(--mut);margin-top:2px;}
+.tab-nav{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+.tab-btn{display:flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--brd);color:var(--mut);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:600;transition:all .18s;}
+.tab-btn.active{border-color:var(--rec);color:var(--rec);background:rgba(63,185,80,.1);}
+.tab-btn:hover:not(.active){border-color:var(--mut);color:var(--txt);}
+.tab-icon{font-size:13px;}
+.tab-pane{display:none;animation:fadeUp .3s ease both;}
+.tab-pane.active{display:block;}
+.chart-card{background:var(--panel);border:1px solid var(--brd);border-radius:12px;padding:16px 20px;margin-bottom:14px;}
+.chart-card h3{font-size:12px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;color:var(--txt);}
+.chart-card h3 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+@media(max-width:760px){.chart-grid{grid-template-columns:1fr;}}
+.chart-wrap{position:relative;width:100%;}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mut);cursor:pointer;padding:3px 8px;border-radius:5px;border:1px solid transparent;transition:all .18s;user-select:none;}
+.legend-item:hover{border-color:var(--brd);background:rgba(255,255,255,.04);}
+.legend-item.active{color:var(--txt);border-color:var(--brd);background:rgba(255,255,255,.06);}
+.legend-item.inactive{opacity:.35;}
+.legend-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.legend-swatch-dash{width:18px;height:2px;border-radius:1px;flex-shrink:0;border-top:2px dashed;}
+.period-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.period-label{color:var(--mut);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;}
+.d-btn{background:transparent;border:1px solid var(--brd);color:var(--mut);border-radius:6px;padding:4px 11px;cursor:pointer;font-size:11px;font-weight:600;transition:all .18s;}
+.d-btn.active,.d-btn:hover{border-color:var(--sol);color:var(--sol);background:rgba(255,166,87,.1);}
+.section-sep{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--mut);padding:6px 0 10px;border-bottom:1px solid var(--brd2);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.sel-row{display:flex;gap:7px;margin-bottom:10px;flex-wrap:wrap;}
+.sel-btn{background:transparent;border:1px solid var(--brd);color:var(--mut);border-radius:7px;padding:4px 12px;cursor:pointer;font-size:11px;font-weight:600;transition:all .15s;}
+.sel-btn.active{color:#000;font-weight:700;}
+.sel-btn:hover:not(.active){border-color:var(--txt);color:var(--txt);}
+.tbl-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--brd);}
+table{width:100%;border-collapse:collapse;font-size:11px;}
+thead tr{background:var(--panel2);}
+th{color:var(--mut);padding:8px 12px;text-align:left;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;}
+td{padding:7px 12px;border-top:1px solid var(--brd2);white-space:nowrap;}
+tr:hover td{background:rgba(255,255,255,.02);}
+.badge{border-radius:5px;padding:2px 8px;font-weight:700;font-size:10px;}
+.badge-ok{background:rgba(63,185,80,.18);color:var(--ok);}
+.badge-warn{background:rgba(255,166,87,.18);color:var(--warn);}
+.badge-crit{background:rgba(248,81,73,.18);color:var(--crit);}
+.badge-future{background:rgba(188,140,255,.18);color:var(--pur);}
+.badge-stable{background:rgba(88,166,255,.18);color:#58a6ff;}
+.badge-hausse{background:rgba(255,166,87,.18);color:var(--warn);}
+.badge-baisse{background:rgba(63,185,80,.18);color:var(--ok);}
+.state-banner{border-radius:14px;padding:20px 24px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;border:2px solid;}
+.state-circle{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;border:2px solid;flex-shrink:0;}
+.loading-msg{color:var(--mut);font-size:11px;padding:20px;text-align:center;font-style:italic;}
+.pie-wrap{position:relative;}
+.pie-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;}
+.risk-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
+@media(max-width:800px){.risk-stats-grid{grid-template-columns:repeat(2,1fr);}}
+.risk-stat-card{background:var(--panel2);border:1px solid var(--brd);border-radius:10px;padding:12px 14px;border-left:3px solid;}
+.risk-stat-label{color:var(--mut);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;}
+.risk-stat-val{font-size:15px;font-weight:700;}
+.risk-stat-sub{font-size:9px;color:var(--mut);margin-top:2px;}
+.api-error-bar{display:none;background:rgba(248,81,73,.15);border:1px solid rgba(248,81,73,.4);color:#f85149;border-radius:8px;padding:8px 16px;margin-bottom:12px;font-size:11px;font-weight:600;}
+.api-error-bar.show{display:flex;align-items:center;gap:8px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="hdr-left">
+    <div class="logo-wrap">
+      <!-- ✅ Logo remplacé : frontend/1665565601416.jpg -->
+      <img src="1665565601416.jpg" alt="Logo" class="logo-img">
+    </div>
+    <div class="logo-sep"></div>
+    <div class="live-dot"></div>
+    <div>
+      <div class="hdr-title">Prévision des Flux Financiers Journaliers</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <button class="period-btn" data-p="1M">1M</button>
+    <button class="period-btn" data-p="6M">6M</button>
+    <button class="period-btn" data-p="1A">1A</button>
+    <button class="period-btn" data-p="2A">2A</button>
+    <button class="period-btn active" data-p="ALL">TOUT</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="api-error-bar" id="apiErrorBar">
+    ⚠️ <span id="apiErrorMsg">Impossible de contacter le backend Flask</span>
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card anim-fade" style="grid-column:1/-1">
+      <div class="loading-msg">⏳ Chargement des données depuis le backend…</div>
+    </div>
+  </div>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" data-tab="overview"><span class="tab-icon">📊</span> Vue Générale</button>
+    <button class="tab-btn" data-tab="predictions"><span class="tab-icon">🤖</span> Prédictions ML</button>
+    <button class="tab-btn" data-tab="risks"><span class="tab-icon">🛡️</span> Risques &amp; Alertes</button>
+  </div>
+
+  <!-- TAB : VUE GÉNÉRALE -->
+  <div class="tab-pane active" id="pane-overview">
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3><span class="dot" style="background:var(--rec)"></span>Composition des Recettes</h3>
+        <div class="legend" id="legRecPie">
+          <span class="legend-item active" data-chart="chartRecPie" data-idx="0"><span class="legend-swatch" style="background:#3fb950"></span>Fiscales</span>
+          <span class="legend-item active" data-chart="chartRecPie" data-idx="1"><span class="legend-swatch" style="background:#58a6ff"></span>Pétrolières</span>
+        </div>
+        <div class="pie-wrap" style="height:220px;position:relative;">
+          <canvas id="chartRecPie"></canvas>
+          <div class="pie-center">
+            <div style="font-size:10px;color:var(--mut)">Total</div>
+            <div style="font-size:15px;font-weight:700;color:var(--rec)" id="recPieTotal">—</div>
+            <div style="font-size:9px;color:var(--mut)">Mrd DZD</div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3><span class="dot" style="background:var(--dep)"></span>Composition des Dépenses</h3>
+        <div class="legend" id="legDepPie">
+          <span class="legend-item active" data-chart="chartDepPie" data-idx="0"><span class="legend-swatch" style="background:#f78166"></span>Salaires</span>
+          <span class="legend-item active" data-chart="chartDepPie" data-idx="1"><span class="legend-swatch" style="background:#ffa657"></span>Sociale</span>
+          <span class="legend-item active" data-chart="chartDepPie" data-idx="2"><span class="legend-swatch" style="background:#bc8cff"></span>Équipement</span>
+          <span class="legend-item active" data-chart="chartDepPie" data-idx="3"><span class="legend-swatch" style="background:#58a6ff"></span>Fonctionnement</span>
+        </div>
+        <div class="pie-wrap" style="height:220px;position:relative;">
+          <canvas id="chartDepPie"></canvas>
+          <div class="pie-center">
+            <div style="font-size:10px;color:var(--mut)">Total</div>
+            <div style="font-size:15px;font-weight:700;color:var(--dep)" id="depPieTotal">—</div>
+            <div style="font-size:9px;color:var(--mut)">Mrd DZD</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-sep">📆 Vue Journalière</div>
+    <div class="chart-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <h3 style="margin-bottom:0"><span class="dot" style="background:var(--sol)"></span><span id="dailyChartTitle">Recettes · Dépenses · Solde — Données journalières (Mrd DZD)</span></h3>
+        <div class="period-row" style="margin:0">
+          <span class="period-label">Période :</span>
+          <button class="d-btn" data-dp="1J">Derniers Jours</button>
+          <button class="d-btn active" data-dp="7J">Dernière Semaine</button>
+          <button class="d-btn" data-dp="30J">Dernier Mois</button>
+        </div>
+      </div>
+      <div class="legend" id="legDaily">
+        <span class="legend-item active" data-chart="chartDaily" data-idx="0"><span class="legend-swatch" style="background:var(--rec)"></span>Recette</span>
+        <span class="legend-item active" data-chart="chartDaily" data-idx="1"><span class="legend-swatch" style="background:var(--dep)"></span>Dépense</span>
+        <span class="legend-item active" data-chart="chartDaily" data-idx="2"><span class="legend-swatch" style="background:var(--sol)"></span>Solde</span>
+      </div>
+      <div class="chart-wrap" id="dailyChartWrap">
+        <div class="loading-msg" id="dailyLoading">⏳ Chargement des données journalières…</div>
+        <canvas id="chartDaily" height="220" style="display:none"></canvas>
+      </div>
+    </div>
+
+    <div class="section-sep">📅 Vue Mensuelle Agrégée</div>
+    <div class="chart-card">
+      <h3><span class="dot" style="background:var(--rec)"></span>Recettes vs Dépenses — Mensuel (Mrd DZD)</h3>
+      <div class="legend" id="legRecDep">
+        <span class="legend-item active" data-chart="chartRecDep" data-idx="0"><span class="legend-swatch" style="background:var(--rec)"></span>Recette Totale</span>
+        <span class="legend-item active" data-chart="chartRecDep" data-idx="1"><span class="legend-swatch" style="background:var(--dep)"></span>Dépense Totale</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartRecDep" height="200"></canvas></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3><span class="dot" style="background:var(--sol)"></span>Solde mensuel (Mrd DZD)</h3>
+        <div class="legend" id="legSolde">
+          <span class="legend-item active" data-chart="chartSolde" data-idx="0"><span class="legend-swatch" style="background:var(--sol)"></span>Solde</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartSolde" height="180"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3><span class="dot" style="background:var(--pur)"></span>Taux de Recouvrement (Recettes / Dépenses)</h3>
+        <div class="legend" id="legCov">
+          <span class="legend-item active" data-chart="chartCov" data-idx="0"><span class="legend-swatch" style="background:var(--pur)"></span>Couverture</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartCov" height="180"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB : PRÉDICTIONS ML -->
+  <div class="tab-pane" id="pane-predictions">
+    <div class="chart-card">
+      <h3>🎯 Cible de prédiction</h3>
+      <div class="sel-row" id="targetSel"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <h3 style="margin-bottom:0"><span class="dot" id="predDot" style="background:var(--txt)"></span><span id="predChartTitle">Réel vs XGBoost — Dernier mois + Prévisions 30 jours</span></h3>
+      </div>
+      <div class="legend" id="predLegend"></div>
+      <div class="chart-wrap"><canvas id="chartPred" height="280"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <h3><span class="dot" style="background:var(--pur)"></span>Dernier mois — Réel vs Prédit</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Date</th><th>Réel (Mrd DZD)</th><th>Prédit (Mrd DZD)</th><th>Écart (Mrd DZD)</th><th>Écart %</th>
+          </tr></thead>
+          <tbody id="predTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <h3><span class="dot" style="background:var(--warn)"></span>Prévisions — Prochains 30 jours</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Date</th><th>Prévision (Mrd DZD)</th><th>Évolution</th>
+          </tr></thead>
+          <tbody id="futureTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-sep">📡 Prévisions XGBoost — Horizon 30 jours</div>
+    <div class="risk-stats-grid" id="horizonKpiGrid"></div>
+
+    <div class="chart-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <h3 style="margin-bottom:0">
+          <span class="dot" id="horizonDot" style="background:var(--rec)"></span>
+          <span id="horizonChartTitle">Recette Prédite — Horizon 30 jours (Mrd DZD)</span>
+        </h3>
+        <div style="display:flex;gap:6px;">
+          <button class="sel-btn active" id="btnHorizonRec" style="background:var(--rec);border-color:var(--rec);color:#000" onclick="switchHorizon('rec')">💰 Recette</button>
+          <button class="sel-btn" id="btnHorizonDep" onclick="switchHorizon('dep')">💸 Dépense</button>
+        </div>
+      </div>
+      <div class="legend" id="horizonLegend">
+        <span class="legend-item active" data-chart="chartHorizonCombined" data-idx="0"><span class="legend-swatch" style="background:var(--rec)"></span>Recette prédite (XGBoost)</span>
+        <span class="legend-item active" data-chart="chartHorizonCombined" data-idx="1"><span class="legend-swatch-dash" style="border-color:#4ecdc4"></span>Moy. mobile cumulative</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartHorizonCombined" height="300"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <h3><span class="dot" style="background:var(--pur)"></span>Tableau détaillé — Prévisions XGBoost 30 jours</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Date</th>
+            <th>Recette Prédite (Mrd)</th>
+            <th>Dépense Prédite (Mrd)</th>
+            <th>Solde Prédit (Mrd)</th>
+          </tr></thead>
+          <tbody id="horizonTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB : RISQUES & ALERTES -->
+  <div class="tab-pane" id="pane-risks">
+    <div id="stateBanner"></div>
+
+    <div class="section-sep">📊 Indicateurs de Risque — Données XGBoost 30 jours</div>
+    <div class="risk-stats-grid" id="riskStatsGrid"></div>
+
+    <div class="chart-card">
+      <h3>📈 Analyse Dynamique &amp; Prévisionnelle du Risque Financier (Méthode PFE)</h3>
+      <div class="legend" id="legPfe">
+        <span class="legend-item active" data-chart="chartRiskIndicator" data-idx="0" style="color:#adb5bd"><span class="legend-swatch" style="background:#aaaaaa"></span>It (Indicateur Brut — Historique)</span>
+        <span class="legend-item active" data-chart="chartRiskIndicator" data-idx="1" style="color:#1e90ff"><span class="legend-swatch" style="background:#1e90ff"></span>St (Risque Lissé — Historique)</span>
+        <span class="legend-item active" data-chart="chartRiskIndicator" data-idx="2" style="color:#bc8cff"><span class="legend-swatch-dash" style="border-color:#bc8cff;border-style:dotted"></span>It Prédit (Horizon 30j)</span>
+        <span class="legend-item active" data-chart="chartRiskIndicator" data-idx="3" style="color:#ffa657"><span class="legend-swatch" style="background:#ffa657"></span>St Prédit (Horizon 30j EWMA)</span>
+        <span class="legend-item active" data-chart="chartRiskIndicator" data-idx="4" style="color:#f85149"><span class="legend-swatch-dash" style="border-color:#f85149"></span>Seuil Critique Statistique (S_critique = 0.96)</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartRiskIndicator" height="360"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <h3>⏱️ Temps Critique (Tcritique) — Jours avant franchissement du seuil</h3>
+      <div class="legend" id="legTcrit">
+        <span class="legend-item active" data-chart="chartTcrit" data-idx="0" style="color:#58a6ff"><span class="legend-swatch" style="background:#58a6ff"></span>Tcritique (jours)</span>
+        <span class="legend-item" style="cursor:default;color:var(--crit)"><span class="legend-swatch-dash" style="border-color:var(--crit)"></span>Seuil d'alerte 100 jours</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartTcrit" height="200"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <h3>🚨 Détail des Alertes — Prévisions Horizon 30j</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Date</th><th>Niveau Risque</th><th>Tendance</th><th>Ratio It</th><th>St (Signal)</th><th>Tcritique (jours)</th>
+          </tr></thead>
+          <tbody id="riskAlertTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const API_BASE = '';
+
+async function apiFetch(path) {
+  const res = await fetch(API_BASE + path);
+  if (!res.ok) throw new Error(`HTTP ${res.status} — ${path}`);
+  return res.json();
+}
+
+function showApiError(msg) {
+  const bar = document.getElementById('apiErrorBar');
+  const txt = document.getElementById('apiErrorMsg');
+  if (bar && txt) { txt.textContent = msg; bar.classList.add('show'); }
+  console.error('[API]', msg);
+}
+function hideApiError() {
+  const bar = document.getElementById('apiErrorBar');
+  if (bar) bar.classList.remove('show');
+}
+
+Chart.defaults.color = '#8b949e';
+Chart.defaults.borderColor = '#21262d';
+Chart.defaults.font.family = "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif";
+
+let DATA = [], DAILY_DATA = [];
+const HIST_PRED = { rec: new Map(), dep: new Map() };
+const FUTURE_PRED = { rec: [], dep: [] };
+let activePeriod = 'ALL', activeDailyPeriod = '7J', activePredTarget = 'rec';
+const chartInstances = {};
+const C = { rec:'#3fb950', dep:'#f78166', sol:'#ffa657', ok:'#3fb950', warn:'#ffa657', crit:'#f85149', fut:'#ffa657' };
+const S_CRITIQUE_PFE = 0.96;
+
+const HIST_RISK_DATA = (function(){
+  const keyframes = [
+    {d:'2025-07-01',It:0.960,St:0.958},{d:'2025-07-05',It:0.965,St:0.960},{d:'2025-07-10',It:0.968,St:0.962},
+    {d:'2025-07-15',It:0.972,St:0.965},{d:'2025-07-20',It:0.970,St:0.966},{d:'2025-07-25',It:0.975,St:0.968},
+    {d:'2025-07-28',It:0.978,St:0.970},{d:'2025-08-01',It:0.982,St:0.972},{d:'2025-08-05',It:1.000,St:0.978},
+    {d:'2025-08-08',It:1.025,St:0.985},{d:'2025-08-10',It:1.028,St:0.988},{d:'2025-08-12',It:0.950,St:0.978},
+    {d:'2025-08-15',It:0.870,St:0.955},{d:'2025-08-18',It:0.860,St:0.935},{d:'2025-08-22',It:0.865,St:0.918},
+    {d:'2025-08-25',It:0.870,St:0.905},{d:'2025-08-28',It:0.875,St:0.895},{d:'2025-09-02',It:0.880,St:0.887},
+    {d:'2025-09-05',It:0.900,St:0.888},{d:'2025-09-08',It:0.910,St:0.890},{d:'2025-09-12',It:0.915,St:0.892},
+    {d:'2025-09-15',It:0.912,St:0.893},{d:'2025-09-18',It:0.905,St:0.894},{d:'2025-09-22',It:0.910,St:0.895},
+    {d:'2025-09-25',It:0.908,St:0.896},{d:'2025-09-28',It:0.900,St:0.895},{d:'2025-10-01',It:0.890,St:0.893},
+    {d:'2025-10-04',It:0.880,St:0.889},{d:'2025-10-07',It:0.870,St:0.884},{d:'2025-10-10',It:0.850,St:0.877},
+    {d:'2025-10-13',It:0.845,St:0.869},{d:'2025-10-16',It:0.840,St:0.861},{d:'2025-10-18',It:0.955,St:0.862},
+    {d:'2025-10-21',It:0.870,St:0.860},{d:'2025-10-24',It:0.845,St:0.856},{d:'2025-10-28',It:0.840,St:0.852},
+    {d:'2025-10-31',It:0.790,St:0.843},{d:'2025-11-03',It:0.820,St:0.840},{d:'2025-11-06',It:0.825,St:0.838},
+    {d:'2025-11-09',It:0.820,St:0.836},{d:'2025-11-11',It:0.740,St:0.826},{d:'2025-11-14',It:0.760,St:0.818},
+    {d:'2025-11-17',It:0.810,St:0.817},{d:'2025-11-20',It:0.815,St:0.817},{d:'2025-11-23',It:0.820,St:0.817},
+    {d:'2025-11-26',It:0.820,St:0.818},{d:'2025-11-28',It:0.810,St:0.816},{d:'2025-12-01',It:0.800,St:0.813},
+    {d:'2025-12-04',It:0.720,St:0.803},{d:'2025-12-08',It:0.690,St:0.790},{d:'2025-12-10',It:0.670,St:0.775},
+    {d:'2025-12-12',It:0.660,St:0.758},{d:'2025-12-15',It:0.680,St:0.746},{d:'2025-12-17',It:0.720,St:0.739},
+    {d:'2025-12-18',It:0.670,St:0.733},{d:'2025-12-19',It:0.660,St:0.725},{d:'2025-12-20',It:0.658,St:0.718},
+    {d:'2025-12-22',It:0.656,St:0.711},{d:'2025-12-23',It:0.654,St:0.705},{d:'2025-12-24',It:0.653,St:0.700},
+  ];
+  return keyframes.map(r => {
+    const d = new Date(r.d);
+    return { date:r.d, label:d.toLocaleDateString('fr-FR',{month:'short',year:'numeric'}),
+      shortLabel:r.d.slice(5,10).split('-').reverse().join('/'), It:r.It, St:r.St, isHistorical:true };
+  });
+})();
+
+// ✅ HORIZON_DATA initialisé vide — rempli uniquement après loadRiskData()
+let HORIZON_DATA = [];
+
+// ✅ CORRECTION BUG PRINCIPAL : loadRiskData() corrigé
+// - Suppression du forEach orphelin exécuté sur HORIZON_DATA vide
+// - Normalisation robuste des noms de colonnes API
+// - Conversion propre rec_p/dep_p en milliards
+async function loadRiskData() {
+  const rows = await apiFetch('/api/risk-horizon');
+  HORIZON_DATA = rows.map(r => {
+    // Support plusieurs conventions de nommage de colonnes
+    const dateKey = r.date || r["Unnamed: 0"] || r.index || '';
+    const d = new Date(dateKey);
+    const label = isNaN(d.getTime()) ? dateKey : d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'});
+    const rec_p = Number(r.recette_predite || r.rec || 0);
+    const dep_p = Number(r.depense_predite || r.dep || 0);
+    return {
+      date:      dateKey,
+      label:     label,
+      rec_p:     rec_p,
+      dep_p:     dep_p,
+      rec_mrd:   rec_p / 1e9,
+      dep_mrd:   dep_p / 1e9,
+      solde_mrd: (rec_p - dep_p) / 1e9,
+      Tcrit:     Number(r.Tcritique || r.tcritique || r.t_critique || 0),
+      It:        Number(r.It || r.indicateur_risque || r.ratio_it || 0),
+      St:        Number(r.St || r.signal_lisse || r.st_signal || 0),
+      niveau:    String(r.niveau_risque || r.niveau || 'stable'),
+      tendance:  String(r.tendance_risque || r.tendance || 'stable'),
+    };
+  });
+}
+
+function hex2rgba(h,a){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return `rgba(${r},${g},${b},${a})`;}
+function fmtNum(val,d){if(val===null||val===undefined||isNaN(val))return '—';return val.toFixed(d).replace('.',',');}
+function fmtInt(val){return Math.round(val).toLocaleString('fr-FR');}
+function fmtChart(val,d){if(val===null||val===undefined)return '—';return Number(val).toFixed(d).replace('.',',');}
+function destroyChart(id){if(chartInstances[id]){chartInstances[id].destroy();delete chartInstances[id];}}
+function newChart(id,cfg){destroyChart(id);const el=document.getElementById(id);if(!el)return null;chartInstances[id]=new Chart(el,cfg);return chartInstances[id];}
+const baseTooltip={enabled:true,backgroundColor:'#1c2128',borderColor:'#30363d',borderWidth:1,titleColor:'#e6edf3',bodyColor:'#8b949e',padding:10,cornerRadius:6,callbacks:{title:([{label}])=>label,label:({dataset,parsed})=>{const v=parsed.y!==undefined?parsed.y:parsed;return ` ${dataset.label}: ${typeof v==='number'?fmtChart(v,3)+' Mrd':v}`;}}};
+function cumulativeMovingAvg(arr){return arr.map((_,i)=>{const w=arr.slice(0,i+1);return w.reduce((s,v)=>s+v,0)/w.length;});}
+
+function initLegendToggle(){
+  document.querySelectorAll('.legend-item[data-chart]').forEach(item => {
+    const newItem = item.cloneNode(true);
+    item.parentNode.replaceChild(newItem, item);
+    newItem.addEventListener('click', () => {
+      const chart = chartInstances[newItem.dataset.chart];
+      if(!chart) return;
+      const meta = chart.getDatasetMeta(parseInt(newItem.dataset.idx));
+      meta.hidden = !meta.hidden;
+      newItem.classList.toggle('inactive', meta.hidden);
+      newItem.classList.toggle('active', !meta.hidden);
+      chart.update();
+    });
+  });
+}
+
+async function loadTresorerie() {
+  const [daily, monthly] = await Promise.all([
+    apiFetch('/api/tresorerie'),
+    apiFetch('/api/tresorerie/monthly'),
+  ]);
+  DAILY_DATA = daily
+    .filter(r => r.date)
+    .sort((a, b) => new Date(a.date) - new Date(b.date))
+    .map(r => {
+      const d = new Date(r.date);
+      return {
+        dateKey:   r.date,
+        shortDate: d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'2-digit'}),
+        label:     d.toLocaleDateString('fr-FR', {day:'2-digit', month:'short', year:'numeric'}),
+        rec:   (Number(r.recette_total      || 0)) / 1e9,
+        dep:   (Number(r.depense_total      || 0)) / 1e9,
+        sol:   (Number(r.solde              || 0)) / 1e9,
+        rec_fisc:  (Number(r.recette_fiscale    || 0)) / 1e9,
+        rec_petro: (Number(r.recette_petrole    || 0)) / 1e9,
+        dep_sal:   (Number(r.depense_salaire    || 0)) / 1e9,
+        dep_soc:   (Number(r.depense_sociale    || 0)) / 1e9,
+        dep_equip: (Number(r.depense_equipement || 0)) / 1e9,
+        dep_fonct: (Number(r.depense_fonctionnement || 0)) / 1e9,
+        cov: Number(r.depense_total) > 0
+          ? Number(r.recette_total) / Number(r.depense_total)
+          : 0,
+      };
+    });
+  DATA = monthly
+    .filter(r => r.date)
+    .sort((a, b) => new Date(a.date) - new Date(b.date))
+    .map(r => {
+      const d = new Date(r.date + '-01');
+      return {
+        label:     d.toLocaleDateString('fr-FR', {month:'short', year:'numeric'}),
+        short:     d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit'}),
+        rec:       Math.round((Number(r.recette_total)          || 0) / 1e9),
+        dep:       Math.round((Number(r.depense_total)          || 0) / 1e9),
+        sol:       Math.round((Number(r.solde)                  || 0) / 1e9),
+        rec_fisc:  Math.round((Number(r.recette_fiscale)        || 0) / 1e9),
+        rec_petro: Math.round((Number(r.recette_petrole)        || 0) / 1e9),
+        dep_sal:   Math.round((Number(r.depense_salaire)        || 0) / 1e9),
+        dep_soc:   Math.round((Number(r.depense_sociale)        || 0) / 1e9),
+        dep_equip: Math.round((Number(r.depense_equipement)     || 0) / 1e9),
+        dep_fonct: Math.round((Number(r.depense_fonctionnement) || 0) / 1e9),
+        cov:       r.couverture != null ? Number(r.couverture) : 0,
+      };
+    });
+}
+
+async function loadPredictions() {
+  const [predRec, predDep] = await Promise.all([
+    apiFetch('/api/predictions/recette'),
+    apiFetch('/api/predictions/depense'),
+  ]);
+  predRec.filter(r => r.date && r.predit != null).forEach(r => {
+    HIST_PRED.rec.set(r.date, Number(r.predit) / 1e9);
+  });
+  predDep.filter(r => r.date && r.predit != null).forEach(r => {
+    HIST_PRED.dep.set(r.date, Number(r.predit) / 1e9);
+  });
+}
+
+async function loadFuturePredictions() {
+  const rows = await apiFetch('/api/predictions/future');
+  rows
+    .filter(r => r.date)
+    .sort((a, b) => new Date(a.date) - new Date(b.date))
+    .forEach(r => {
+      const d   = new Date(r.date);
+      const lbl = d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'2-digit'});
+      const rawRec = Number(r.recette_total || r.rec || 0);
+      const rawDep = Number(r.depense_total || r.dep || 0);
+      const scale  = Math.max(rawRec, rawDep) > 1e6 ? 1e9 : 1;
+      if (rawRec) FUTURE_PRED.rec.push({ dateKey: r.date, label: lbl, val: rawRec / scale });
+      if (rawDep) FUTURE_PRED.dep.push({ dateKey: r.date, label: lbl, val: rawDep / scale });
+    });
+}
+
+function getFiltered(){const nMap={'1M':1,'6M':6,'1A':12,'2A':24,'ALL':DATA.length};return DATA.slice(-(nMap[activePeriod]||DATA.length));}
+function getDailySlice(p){return DAILY_DATA.slice(-({'1J':3,'7J':7,'30J':30}[p]||7));}
+
+function buildKPIs(){
+  if(!DATA.length){
+    const avgRec=HORIZON_DATA.reduce((s,r)=>s+r.rec_mrd,0)/Math.max(HORIZON_DATA.length,1);
+    const avgDep=HORIZON_DATA.reduce((s,r)=>s+r.dep_mrd,0)/Math.max(HORIZON_DATA.length,1);
+    const avgSol=HORIZON_DATA.reduce((s,r)=>s+r.solde_mrd,0)/Math.max(HORIZON_DATA.length,1);
+    const g=document.getElementById('kpiGrid');
+    g.innerHTML=`<div class="kpi-card anim-fade" style="border-left-color:${C.rec}"><div class="kpi-glow" style="background:${C.rec}"></div><div class="kpi-label"><span class="kpi-icon">💰</span>Recette Moy. Prédite</div><div class="kpi-value" style="color:${C.rec}">${fmtNum(avgRec,3)}<span class="kpi-unit">Mrd DZD</span></div></div><div class="kpi-card anim-fade" style="border-left-color:${C.dep}"><div class="kpi-glow" style="background:${C.dep}"></div><div class="kpi-label"><span class="kpi-icon">💸</span>Dépense Moy. Prédite</div><div class="kpi-value" style="color:${C.dep}">${fmtNum(avgDep,3)}<span class="kpi-unit">Mrd DZD</span></div></div><div class="kpi-card anim-fade" style="border-left-color:${avgSol>=0?C.ok:C.crit}"><div class="kpi-label"><span class="kpi-icon">⚖️</span>Solde Prédit Moyen</div><div class="kpi-value" style="color:${avgSol>=0?C.ok:C.crit}">${avgSol>=0?'+':''}${fmtNum(avgSol,3)}<span class="kpi-unit">Mrd</span></div></div>`;
+    return;
+  }
+  const last6M=DATA.slice(-6);
+  const avgSol=last6M.reduce((s,d)=>s+d.sol,0)/Math.max(last6M.length,1);
+  const stdSol=Math.sqrt(last6M.map(d=>d.sol).reduce((s,v)=>s+(v-avgSol)**2,0)/Math.max(last6M.length,1));
+  const cur=window.CUR,prev=window.PREV;
+  const solVal=cur.sol;const solColor=solVal>=0?C.ok:C.crit;const solLabel=solVal>=0?'Excédent':'Déficit';
+  const volLevel=stdSol<40?'Faible':stdSol<80?'Modérée':'Élevée';const volColor=stdSol<40?C.ok:stdSol<80?C.warn:C.crit;
+  const kpis=[{label:'Recette Totale',val:cur.rec,prev:prev?.rec,color:C.rec,icon:'💰',unit:'Mrd DZD',sub:null},{label:'Dépense Totale',val:cur.dep,prev:prev?.dep,color:C.dep,icon:'💸',unit:'Mrd DZD',sub:null},{label:'État du Solde',val:solVal,prev:prev?.sol,color:solColor,icon:'⚖️',unit:'Mrd',sub:`${solLabel} de ${fmtInt(Math.abs(solVal))} Mrd DZD`},{label:'Volatilité du Solde',val:Math.round(stdSol),prev:null,color:volColor,icon:'📉',unit:'Mrd',sub:`${volLevel} · Écart-type 6 mois`,isVol:true},{label:'Taux Couverture',val:cur.cov,prev:prev?.cov,color:cur.cov>=1.15?C.ok:cur.cov>=1?C.warn:C.crit,icon:'📊',unit:'×',sub:null,isCov:true},];
+  const g=document.getElementById('kpiGrid');g.innerHTML='';
+  kpis.forEach(k=>{let valStr,deltaHtml='';if(k.isVol){valStr=`σ = ${fmtInt(k.val)}<span class="kpi-unit">${k.unit}</span>`;}else if(k.isCov){valStr=`${fmtNum(k.val,3)}<span class="kpi-unit">${k.unit}</span>`;if(k.prev!=null){const d=((k.val-k.prev)/Math.abs(k.prev||1))*100;const up=d>=0;deltaHtml=`<div class="kpi-delta ${up?'up':'dn'}"><span class="delta-arrow">${up?'▲':'▼'}</span>${up?'+':''}${fmtNum(d,1)}% vs mois préc.</div>`;}}else{const sign=k.label==='État du Solde'&&k.val>0?'+':'';valStr=`${sign}${fmtInt(k.val)}<span class="kpi-unit">${k.unit}</span>`;if(k.prev!=null){const d=((k.val-k.prev)/Math.abs(k.prev||1))*100;const up=d>=0;deltaHtml=`<div class="kpi-delta ${up?'up':'dn'}"><span class="delta-arrow">${up?'▲':'▼'}</span>${up?'+':''}${fmtNum(d,1)}% vs mois préc.</div>`;}}g.innerHTML+=`<div class="kpi-card anim-fade" style="border-left-color:${k.color}"><div class="kpi-glow" style="background:${k.color}"></div><div class="kpi-label"><span class="kpi-icon">${k.icon}</span>${k.label}</div><div class="kpi-value" style="color:${k.color}">${valStr}</div>${k.sub?`<div class="kpi-sub">${k.sub}</div>`:''}${deltaHtml}</div>`;});
+}
+
+function buildDailyChart(){
+  const loading=document.getElementById('dailyLoading');const canvas=document.getElementById('chartDaily');
+  if(!DAILY_DATA.length){loading&&(loading.style.display='block');canvas&&(canvas.style.display='none');return;}
+  loading&&(loading.style.display='none');canvas&&(canvas.style.display='block');
+  const fd=getDailySlice(activeDailyPeriod);if(!fd.length)return;
+  const labels=fd.map(d=>d.shortDate);
+  const titleEl=document.getElementById('dailyChartTitle');const titleMap={'1J':'3 derniers jours','7J':'7 derniers jours','30J':'30 derniers jours'};
+  if(titleEl)titleEl.textContent=`Recettes · Dépenses · Solde — ${titleMap[activeDailyPeriod]} (Mrd DZD)`;
+  const isBar=activeDailyPeriod==='1J';const ptR=activeDailyPeriod==='30J'?2:4;
+  newChart('chartDaily',{type:isBar?'bar':'line',data:{labels,datasets:[{label:'Recette',data:fd.map(d=>d.rec),borderColor:C.rec,backgroundColor:hex2rgba(C.rec,isBar?.75:.12),fill:!isBar,tension:.3,pointRadius:ptR,borderWidth:2,borderRadius:isBar?4:0},{label:'Dépense',data:fd.map(d=>d.dep),borderColor:C.dep,backgroundColor:hex2rgba(C.dep,isBar?.75:.10),fill:!isBar,tension:.3,pointRadius:ptR,borderWidth:2,borderRadius:isBar?4:0},{label:'Solde',data:fd.map(d=>d.sol),borderColor:C.sol,backgroundColor:hex2rgba(C.sol,isBar?.75:.08),fill:false,tension:.3,pointRadius:ptR,borderWidth:isBar?0:2,type:isBar?'bar':'line',borderRadius:isBar?4:0},]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:baseTooltip},scales:{x:{grid:{color:'#21262d'},ticks:{color:'#8b949e',maxRotation:30}},y:{grid:{color:'#21262d'},ticks:{callback:v=>fmtChart(v,1)+' Mrd',color:'#8b949e'}}}}});
+  initLegendToggle();
+}
+
+function buildOverviewCharts(){
+  const fd=getFiltered();
+  if(!fd.length){buildDailyChart();return;}
+  const labels=fd.map(d=>d.short);
+  buildPieCharts(fd);buildDailyChart();
+  const isSingle=fd.length===1;
+  const cL=isSingle?['',fd[0].short,'']:labels;
+  const cR=isSingle?[null,fd[0].rec,null]:fd.map(d=>d.rec);
+  const cD=isSingle?[null,fd[0].dep,null]:fd.map(d=>d.dep);
+  const cS=isSingle?[null,fd[0].sol,null]:fd.map(d=>d.sol);
+  const cC=isSingle?[null,fd[0].cov,null]:fd.map(d=>d.cov);
+  const mrdTooltip={...baseTooltip,callbacks:{title:([{label}])=>label,label:({dataset,parsed})=>` ${dataset.label}: ${fmtChart(parsed.y,0)} Mrd`}};
+  newChart('chartRecDep',{type:'line',data:{labels:cL,datasets:[{label:'Recette',data:cR,borderColor:C.rec,backgroundColor:hex2rgba(C.rec,.12),fill:true,tension:.35,pointRadius:isSingle?6:0,borderWidth:2,spanGaps:false},{label:'Dépense',data:cD,borderColor:C.dep,backgroundColor:hex2rgba(C.dep,.10),fill:true,tension:.35,pointRadius:isSingle?6:0,borderWidth:2,spanGaps:false},]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:mrdTooltip},scales:{x:{grid:{color:'#21262d'},ticks:{maxTicksLimit:10,maxRotation:30}},y:{grid:{color:'#21262d'},ticks:{callback:v=>fmtChart(v,0)+' Mrd'}}}}});
+  newChart('chartSolde',{type:'bar',data:{labels:cL,datasets:[{label:'Solde',data:cS,backgroundColor:isSingle?[null,hex2rgba(fd[0].sol>=0?C.ok:C.crit,.75),null]:fd.map(d=>hex2rgba(d.sol>=0?C.ok:C.crit,.75)),borderColor:isSingle?[null,fd[0].sol>=0?C.ok:C.crit,null]:fd.map(d=>d.sol>=0?C.ok:C.crit),borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...baseTooltip,callbacks:{label:({parsed})=>` Solde: ${parsed.y>=0?'+':''}${fmtChart(parsed.y,0)} Mrd`}}},scales:{x:{grid:{color:'#21262d'},ticks:{maxTicksLimit:10,maxRotation:30}},y:{grid:{color:'#21262d'},ticks:{callback:v=>(v>=0?'+':'')+fmtChart(v,0)+' Mrd'},afterDataLimits:s=>{if(s.max>0)s.max*=1.15;if(s.min<0)s.min*=1.15;}}}}});
+  newChart('chartCov',{type:'bar',data:{labels:cL,datasets:[{label:'Couverture',data:cC,backgroundColor:isSingle?[null,hex2rgba(fd[0].cov>=1.15?C.ok:fd[0].cov>=1?C.warn:C.crit,.7),null]:fd.map(d=>hex2rgba(d.cov>=1.15?C.ok:d.cov>=1?C.warn:C.crit,.7)),borderColor:isSingle?[null,fd[0].cov>=1.15?C.ok:fd[0].cov>=1?C.warn:C.crit,null]:fd.map(d=>d.cov>=1.15?C.ok:d.cov>=1?C.warn:C.crit),borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...baseTooltip,callbacks:{label:({parsed})=>` Couverture: ${fmtChart(parsed.y,3)}×`}},annotation:{annotations:{lineRef:{type:'line',yMin:1,yMax:1,borderColor:'#f85149',borderWidth:1.5,borderDash:[5,3]},lineObj:{type:'line',yMin:1.15,yMax:1.15,borderColor:'#3fb950',borderWidth:1.5,borderDash:[5,3]}}}},scales:{x:{grid:{color:'#21262d'},ticks:{maxTicksLimit:10,maxRotation:30}},y:{grid:{color:'#21262d'},min:.8,max:1.6,ticks:{callback:v=>fmtChart(v,2)+'×'}}}}});
+  initLegendToggle();
+}
+
+function buildPieCharts(fd){
+  const tRF=fd.reduce((s,d)=>s+(d.rec_fisc||0),0),tRP=fd.reduce((s,d)=>s+(d.rec_petro||0),0);
+  const tDS=fd.reduce((s,d)=>s+(d.dep_sal||0),0),tDSo=fd.reduce((s,d)=>s+(d.dep_soc||0),0);
+  const tDE=fd.reduce((s,d)=>s+(d.dep_equip||0),0),tDF=fd.reduce((s,d)=>s+(d.dep_fonct||0),0);
+  const totR=tRF+tRP,totD=tDS+tDSo+tDE+tDF;
+  const el1=document.getElementById('recPieTotal'),el2=document.getElementById('depPieTotal');
+  if(el1)el1.textContent=fmtInt(Math.round(totR));if(el2)el2.textContent=fmtInt(Math.round(totD));
+  const pieOpts=total=>({responsive:true,maintainAspectRatio:false,cutout:'58%',plugins:{legend:{display:false},tooltip:{enabled:true,backgroundColor:'#1c2128',borderColor:'#30363d',borderWidth:1,titleColor:'#e6edf3',bodyColor:'#8b949e',padding:10,callbacks:{label:({label,parsed})=>` ${label}: ${fmtChart(parsed,0)} Mrd (${total>0?(parsed/total*100).toFixed(1).replace('.',','):'0'}%)`}}}});
+  newChart('chartRecPie',{type:'doughnut',data:{labels:['Fiscales','Pétrolières'],datasets:[{data:[tRF,tRP],backgroundColor:[hex2rgba('#3fb950',.85),hex2rgba('#58a6ff',.85)],borderColor:['#3fb950','#58a6ff'],borderWidth:2,hoverOffset:6}]},options:pieOpts(totR)});
+  newChart('chartDepPie',{type:'doughnut',data:{labels:['Salaires','Sociale','Équipement','Fonctionnement'],datasets:[{data:[tDS,tDSo,tDE,tDF],backgroundColor:[hex2rgba('#f78166',.85),hex2rgba('#ffa657',.85),hex2rgba('#bc8cff',.85),hex2rgba('#58a6ff',.85)],borderColor:['#f78166','#ffa657','#bc8cff','#58a6ff'],borderWidth:2,hoverOffset:6}]},options:pieOpts(totD)});
+  initLegendToggle();
+}
+
+const TARGET_CONFIG={rec:{label:'Recette Totale',color:C.rec,dataKey:'rec'},dep:{label:'Dépense Totale',color:C.dep,dataKey:'dep'}};
+
+function buildTargetSel(){
+  const c=document.getElementById('targetSel');c.innerHTML='';
+  Object.entries(TARGET_CONFIG).forEach(([k,v])=>{c.innerHTML+=`<button class="sel-btn ${k===activePredTarget?'active':''}" style="${k===activePredTarget?`background:${v.color};border-color:${v.color};color:#000`:''}" data-tgt="${k}">${v.label}</button>`;});
+  c.querySelectorAll('.sel-btn').forEach(b=>b.addEventListener('click',()=>{activePredTarget=b.dataset.tgt;buildTargetSel();buildPredChart();}));
+}
+
+function buildPredLegend(tc, hasPreds, hasFut) {
+  const container = document.getElementById('predLegend');
+  if (!container) return;
+  container.innerHTML = '';
+  const items = [
+    { label: 'Réel', color: '#e6edf3', type: 'solid', idx: 0, always: true },
+    { label: 'XGBoost Prédit', color: tc.color, type: 'dashed', idx: 1, show: hasPreds },
+    { label: 'Prévision 30j', color: C.fut, type: 'dashed', idx: hasPreds ? 2 : 1, show: hasFut },
+  ];
+  items.forEach(item => {
+    if (!item.always && !item.show) return;
+    const swatchHtml = item.type === 'solid'
+      ? `<span class="legend-swatch" style="background:${item.color}"></span>`
+      : `<span class="legend-swatch-dash" style="border-top:2px dashed ${item.color};width:18px;height:2px;display:inline-block;border-radius:1px;flex-shrink:0;"></span>`;
+    const el = document.createElement('span');
+    el.className = 'legend-item active';
+    el.dataset.chart = 'chartPred';
+    el.dataset.idx = String(item.idx);
+    el.style.color = item.color;
+    el.innerHTML = swatchHtml + item.label;
+    container.appendChild(el);
+  });
+  container.querySelectorAll('.legend-item[data-chart]').forEach(item => {
+    item.addEventListener('click', () => {
+      const chart = chartInstances[item.dataset.chart];
+      if (!chart) return;
+      const meta = chart.getDatasetMeta(parseInt(item.dataset.idx));
+      meta.hidden = !meta.hidden;
+      item.classList.toggle('inactive', meta.hidden);
+      item.classList.toggle('active', !meta.hidden);
+      chart.update();
+    });
+  });
+}
+
+function buildPredChart(){
+  const tc=TARGET_CONFIG[activePredTarget];const slice=DAILY_DATA.slice(-30);
+  const labels=slice.map(d=>d.shortDate);const actual=slice.map(d=>d[tc.dataKey]);
+  const predMap=HIST_PRED[activePredTarget];const preds=slice.map(d=>{const v=predMap.get(d.dateKey);return v!==undefined?v:null;});
+  const hasPreds=preds.some(v=>v!==null);const futArr=FUTURE_PRED[activePredTarget];const hasFut=futArr.length>0;
+  const dot=document.getElementById('predDot');if(dot)dot.style.background=tc.color;
+  const titleEl=document.getElementById('predChartTitle');if(titleEl)titleEl.textContent=`${tc.label} — Dernier mois + Prévisions 30 jours`;
+  const allLabels=[...labels,...futArr.map(f=>f.label)];const sepX=labels.length-1;
+  const predTooltip={...baseTooltip,callbacks:{title:([{label}])=>label,label:({dataset,parsed})=>parsed.y!==null?` ${dataset.label}: ${fmtChart(parsed.y,3)} Mrd`:` ${dataset.label}: —`}};
+  const datasets=[{label:'Réel',data:[...actual,...Array(futArr.length).fill(null)],borderColor:'#e6edf3',backgroundColor:hex2rgba('#e6edf3',.05),fill:false,borderWidth:2.5,pointRadius:[...slice.map(()=>3),...Array(futArr.length).fill(0)],pointBackgroundColor:'#e6edf3',pointBorderColor:'#0d1117',pointBorderWidth:1.5,tension:.25,order:0,spanGaps:false},...(hasPreds?[{label:'XGBoost Prédit',data:[...preds,...Array(futArr.length).fill(null)],borderColor:tc.color,backgroundColor:hex2rgba(tc.color,.18),fill:true,borderWidth:2,borderDash:[6,3],pointRadius:2,pointBackgroundColor:tc.color,pointBorderColor:'#0d1117',pointBorderWidth:1,tension:.25,order:1,spanGaps:false}]:[]),...(hasFut?[{label:'Prévision 30j',data:[...Array(labels.length-1).fill(null),hasPreds&&preds[preds.length-1]!==null?preds[preds.length-1]:actual[actual.length-1],...futArr.map(f=>f.val)],borderColor:C.fut,backgroundColor:hex2rgba(C.fut,.1),fill:true,borderWidth:2,borderDash:[4,4],pointRadius:[...Array(labels.length-1).fill(0),3,...Array(futArr.length).fill(3)],pointBackgroundColor:C.fut,pointBorderColor:'#0d1117',pointBorderWidth:1,tension:.3,order:2,spanGaps:false}]:[]),];
+  const annotations={};if(hasFut){annotations.sepLine={type:'line',xMin:sepX,xMax:sepX,borderColor:'rgba(255,255,255,.2)',borderWidth:1.5,borderDash:[5,4],label:{content:"Aujourd'hui",display:true,position:'start',color:'#8b949e',font:{size:9},padding:4,backgroundColor:'transparent'}};}
+  newChart('chartPred',{type:'line',data:{labels:allLabels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:predTooltip,annotation:{annotations}},scales:{x:{grid:{color:'#21262d'},ticks:{color:'#8b949e',maxRotation:30,maxTicksLimit:20}},y:{grid:{color:'#21262d'},ticks:{callback:v=>fmtChart(v,2)+' Mrd',color:'#8b949e'}}}}});
+  buildPredLegend(tc, hasPreds, hasFut);
+  buildPredTable(slice,actual,preds);buildFutureTable(futArr);buildHorizonSection();
+}
+
+function buildPredTable(slice,actual,preds){
+  const tbody=document.getElementById('predTableBody');if(!tbody)return;tbody.innerHTML='';
+  for(let i=0;i<slice.length;i++){const a=actual[i],p=preds[i];if(p===null){tbody.innerHTML+=`<tr><td style="color:var(--mut)">${slice[i].shortDate}</td><td style="color:var(--txt);font-weight:600">${fmtNum(a,3)}</td><td style="color:var(--mut)">—</td><td style="color:var(--mut)">—</td><td style="color:var(--mut)">—</td></tr>`;continue;}const diff=a-p,pct=a!==0?(diff/Math.abs(a)*100):0;const cl=Math.abs(pct)<5?'ok':Math.abs(pct)<15?'warn':'crit';tbody.innerHTML+=`<tr><td style="color:var(--mut)">${slice[i].shortDate}</td><td style="color:var(--txt);font-weight:600">${fmtNum(a,3)}</td><td style="color:var(--pur)">${fmtNum(p,3)}</td><td style="color:${diff>=0?C.ok:C.crit}">${diff>=0?'+':''}${fmtNum(diff,3)}</td><td><span class="badge badge-${cl}">${pct>=0?'+':''}${fmtNum(pct,1)}%</span></td></tr>`;}
+}
+
+function buildFutureTable(futArr){
+  const tbody=document.getElementById('futureTableBody');if(!tbody)return;tbody.innerHTML='';
+  if(!futArr||!futArr.length){tbody.innerHTML=`<tr><td colspan="3" style="color:var(--mut);text-align:center;padding:16px">Aucune prévision future disponible</td></tr>`;return;}
+  const lastReal=DAILY_DATA.length>0?DAILY_DATA[DAILY_DATA.length-1][TARGET_CONFIG[activePredTarget].dataKey]:null;
+  futArr.forEach(f=>{const trend=lastReal!==null?f.val-lastReal:null;const cl=trend===null?'future':trend>0?'ok':trend>-1?'warn':'crit';const trendTxt=trend===null?'—':`${trend>=0?'+':''}${fmtNum(trend,3)} Mrd`;tbody.innerHTML+=`<tr><td style="color:var(--mut)">${f.label}</td><td style="color:var(--warn);font-weight:600">${fmtNum(f.val,3)}</td><td><span class="badge badge-${cl}">${cl==='future'?'PRÉVU':trendTxt}</span></td></tr>`;});
+}
+
+let activeHorizon = 'rec';
+
+function switchHorizon(key){
+  activeHorizon=key;const isRec=key==='rec';const col=isRec?C.rec:C.dep;const maCol=isRec?'#4ecdc4':'#ff6b9d';const lbl=isRec?'Recette Prédite':'Dépense Prédite';const lbl2=isRec?'Recette prédite (XGBoost)':'Dépense prédite (XGBoost)';
+  const bRec=document.getElementById('btnHorizonRec');const bDep=document.getElementById('btnHorizonDep');const dot=document.getElementById('horizonDot');const title=document.getElementById('horizonChartTitle');
+  if(bRec){bRec.style.background=isRec?C.rec:'transparent';bRec.style.borderColor=isRec?C.rec:'var(--brd)';bRec.style.color=isRec?'#000':'var(--mut)';bRec.className='sel-btn'+(isRec?' active':'');}
+  if(bDep){bDep.style.background=isRec?'transparent':C.dep;bDep.style.borderColor=isRec?'var(--brd)':C.dep;bDep.style.color=isRec?'var(--mut)':'#000';bDep.className='sel-btn'+(!isRec?' active':'');}
+  if(dot)dot.style.background=col;if(title)title.textContent=`${lbl} — Horizon 30 jours (Mrd DZD)`;
+  const leg=document.getElementById('horizonLegend');
+  if(leg){leg.innerHTML=`<span class="legend-item active" data-chart="chartHorizonCombined" data-idx="0" style="color:${col}"><span class="legend-swatch" style="background:${col}"></span>${lbl2}</span><span class="legend-item active" data-chart="chartHorizonCombined" data-idx="1" style="color:${maCol}"><span class="legend-swatch-dash" style="border-color:${maCol}"></span>Moy. mobile cumulative</span>`;}
+  drawHorizonGraph(key);
+  setTimeout(initLegendToggle, 50);
+}
+
+function drawHorizonGraph(key){
+  if(!HORIZON_DATA.length) return;
+  const isRec=key==='rec';const col=isRec?C.rec:C.dep;const maCol=isRec?'#4ecdc4':'#ff6b9d';
+  const vals=HORIZON_DATA.map(r=>isRec?r.rec_mrd:r.dep_mrd);const cma=cumulativeMovingAvg(vals);
+  const labels=HORIZON_DATA.map(r=>r.label);const avg=vals.reduce((s,v)=>s+v,0)/vals.length;
+  const mn=Math.min(...vals),mx=Math.max(...vals),mg=(mx-mn)*0.8;
+  newChart('chartHorizonCombined',{type:'line',data:{labels,datasets:[{label:isRec?'Recette prédite (XGBoost)':'Dépense prédite (XGBoost)',data:vals,borderColor:col,backgroundColor:hex2rgba(col,.13),fill:true,tension:.3,pointRadius:4,pointBackgroundColor:col,pointBorderColor:'#0d1117',pointBorderWidth:1.5,borderWidth:2.5,spanGaps:false,order:1},{label:'Moy. mobile cumulative',data:cma,borderColor:maCol,backgroundColor:'transparent',fill:false,tension:.4,pointRadius:0,borderWidth:2,borderDash:[7,3],spanGaps:false,order:0},]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{enabled:true,backgroundColor:'#1c2128',borderColor:'#30363d',borderWidth:1,titleColor:'#e6edf3',bodyColor:'#8b949e',padding:10,cornerRadius:6,callbacks:{title:([{label}])=>label,label:({dataset,parsed})=>parsed.y!==null?` ${dataset.label}: ${fmtChart(parsed.y,4)} Mrd`:''}},annotation:{annotations:{avgLine:{type:'line',yMin:avg,yMax:avg,borderColor:hex2rgba(col,.5),borderWidth:1.5,borderDash:[4,4],label:{content:`Moy: ${fmtNum(avg,3)} Mrd`,display:true,position:'end',color:col,font:{size:9},backgroundColor:'rgba(13,17,23,.8)',padding:{x:4,y:2}}}}}},scales:{x:{grid:{color:'#21262d'},ticks:{color:'#8b949e',maxRotation:30,maxTicksLimit:15}},y:{grid:{color:'#21262d'},ticks:{callback:v=>fmtChart(v,3)+' Mrd',color:'#8b949e'},afterDataLimits:s=>{s.min=mn-mg;s.max=mx+mg;}}}}});
+}
+
+function buildHorizonTable(){
+  const tbody=document.getElementById('horizonTableBody');if(!tbody)return;tbody.innerHTML='';
+  HORIZON_DATA.forEach(r=>{const sol=r.solde_mrd;const solC=sol>=0?C.ok:C.crit;tbody.innerHTML+=`<tr><td style="color:var(--mut);font-weight:600">${r.label}</td><td style="color:${C.rec};font-weight:600">${fmtNum(r.rec_mrd,4)}</td><td style="color:${C.dep};font-weight:600">${fmtNum(r.dep_mrd,4)}</td><td style="color:${solC};font-weight:600">${sol>=0?'+':''}${fmtNum(sol,4)}</td></tr>`;});
+}
+
+function buildHorizonKPIs(){
+  if(!HORIZON_DATA.length) return;
+  const recVals=HORIZON_DATA.map(r=>r.rec_mrd);const depVals=HORIZON_DATA.map(r=>r.dep_mrd);
+  const avgRec=recVals.reduce((s,v)=>s+v,0)/recVals.length;const avgDep=depVals.reduce((s,v)=>s+v,0)/depVals.length;
+  const avgSolde=HORIZON_DATA.reduce((s,r)=>s+r.solde_mrd,0)/HORIZON_DATA.length;
+  const countHausse=HORIZON_DATA.filter(r=>r.tendance==='hausse').length;
+  const grid=document.getElementById('horizonKpiGrid');
+  if(grid)grid.innerHTML=`<div class="risk-stat-card" style="border-left-color:${C.rec}"><div class="risk-stat-label">💰 Recette Moy. Prédite</div><div class="risk-stat-val" style="color:${C.rec}">${fmtNum(avgRec,3)} Mrd</div><div class="risk-stat-sub">Moyenne sur 30 jours</div></div><div class="risk-stat-card" style="border-left-color:${C.dep}"><div class="risk-stat-label">💸 Dépense Moy. Prédite</div><div class="risk-stat-val" style="color:${C.dep}">${fmtNum(avgDep,3)} Mrd</div><div class="risk-stat-sub">Moyenne sur 30 jours</div></div><div class="risk-stat-card" style="border-left-color:${avgSolde>=0?C.ok:C.crit}"><div class="risk-stat-label">⚖️ Solde Prédit Moyen</div><div class="risk-stat-val" style="color:${avgSolde>=0?C.ok:C.crit}">${avgSolde>=0?'+':''}${fmtNum(avgSolde,3)} Mrd</div><div class="risk-stat-sub">${avgSolde>=0?'Excédent prévu':'Déficit prévu'}</div></div><div class="risk-stat-card" style="border-left-color:${C.warn}"><div class="risk-stat-label">📈 Jours en Hausse</div><div class="risk-stat-val" style="color:${C.warn}">${countHausse} / ${HORIZON_DATA.length}</div><div class="risk-stat-sub">Tendance risque montante</div></div>`;
+}
+
+function buildHorizonSection(){buildHorizonKPIs();buildHorizonTable();switchHorizon(activeHorizon);}
+
+function buildRisks(){
+  // ✅ Guard : si HORIZON_DATA vide (API non disponible), afficher message
+  if(!HORIZON_DATA.length){
+    document.getElementById('stateBanner').innerHTML='<div class="loading-msg" style="color:var(--crit)">⚠️ Données de risque non disponibles — vérifiez l\'API /api/risk-horizon</div>';
+    return;
+  }
+  const solVal=window.CUR?window.CUR.sol:HORIZON_DATA[HORIZON_DATA.length-1].solde_mrd;
+  const surplus=solVal>0;const stateC=surplus?C.ok:C.crit;const animBnr=surplus?'pulseGlow':'pulseRed';
+  const lastH=HORIZON_DATA[HORIZON_DATA.length-1];const niveauCsv=lastH?lastH.niveau:'stable';
+  const riskLevel=niveauCsv==='critique'?'crit':niveauCsv==='vigilance'?'warn':'ok';
+  const riskLabel=riskLevel==='crit'?'CRITIQUE':riskLevel==='warn'?'VIGILANCE':'STABLE';
+  const riskC=C[riskLevel];
+  document.getElementById('stateBanner').innerHTML=`<div class="state-banner" style="border-color:${stateC};background:linear-gradient(135deg,${surplus?'rgba(63,185,80,.12)':'rgba(248,81,73,.12)'} 0%,rgba(28,33,40,.6) 100%);display:flex;align-items:stretch;justify-content:space-between;flex-wrap:wrap;gap:0;padding:0;overflow:hidden;"><div style="display:flex;align-items:center;gap:16px;padding:20px 24px;flex:1;min-width:220px;"><div class="state-circle" style="border-color:${stateC};background:${stateC}22;animation:${animBnr} 2s infinite">${surplus?'📈':'📉'}</div><div><div style="color:var(--mut);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:3px">État Budgétaire — Mois courant</div><div style="color:${stateC};font-size:26px;font-weight:800;letter-spacing:1px">${surplus?'EXCÉDENT':'DÉFICIT'}</div><div style="color:var(--mut);font-size:12px;margin-top:2px">Solde : <span style="color:var(--txt);font-weight:600">${solVal>0?'+':''}${fmtInt(solVal)} Mrd DZD</span></div></div></div><div style="width:1px;background:var(--brd);flex-shrink:0;"></div><div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 28px;min-width:180px;background:${riskC}0d;"><div style="color:var(--mut);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px">Niveau Risque</div><span style="background:${riskC}25;color:${riskC};border:1.5px solid ${riskC}55;border-radius:8px;padding:6px 18px;font-weight:800;font-size:14px;letter-spacing:.5px">${riskLabel}</span></div></div>`;
+
+  const hausse=HORIZON_DATA.filter(r=>r.tendance==='hausse').length;
+  const baisse=HORIZON_DATA.filter(r=>r.tendance==='baisse/stable').length;
+  const avgIt=HORIZON_DATA.reduce((s,r)=>s+r.It,0)/HORIZON_DATA.length;
+  const validTcrit=HORIZON_DATA.filter(r=>r.Tcrit&&!isNaN(r.Tcrit)&&r.Tcrit>0);
+  const minTcrit=validTcrit.length?Math.min(...validTcrit.map(r=>r.Tcrit)):null;
+  const rsg=document.getElementById('riskStatsGrid');
+  if(rsg)rsg.innerHTML=`<div class="risk-stat-card" style="border-left-color:${C.warn}"><div class="risk-stat-label">📈 Jours Tendance Hausse</div><div class="risk-stat-val" style="color:${C.warn}">${hausse} / ${HORIZON_DATA.length}</div><div class="risk-stat-sub">Jours à risque croissant</div></div><div class="risk-stat-card" style="border-left-color:${C.ok}"><div class="risk-stat-label">📉 Jours Baisse/Stable</div><div class="risk-stat-val" style="color:${C.ok}">${baisse} / ${HORIZON_DATA.length}</div><div class="risk-stat-sub">Jours en amélioration</div></div><div class="risk-stat-card" style="border-left-color:#58a6ff"><div class="risk-stat-label">📊 It Moyen (Ratio Dep/Rec)</div><div class="risk-stat-val" style="color:#58a6ff">${fmtNum(avgIt,7)}</div><div class="risk-stat-sub">Ratio Dépense/Recette moyen prédit</div></div><div class="risk-stat-card" style="border-left-color:${minTcrit&&minTcrit<100?C.crit:C.warn}"><div class="risk-stat-label">⏱️ T Critique Min (jours)</div><div class="risk-stat-val" style="color:${minTcrit&&minTcrit<100?C.crit:C.warn}">${minTcrit?fmtNum(minTcrit,1)+' j':'—'}</div><div class="risk-stat-sub">${minTcrit&&minTcrit<100?'⚠️ Délai court !':'Horizon acceptable'}</div></div>`;
+
+  const histLabels=HIST_RISK_DATA.map(r=>r.shortLabel);const histIt=HIST_RISK_DATA.map(r=>r.It);const histSt=HIST_RISK_DATA.map(r=>r.St);
+  const lastHistIt=histIt[histIt.length-1];const lastHistSt=histSt[histSt.length-1];
+  const horizLabels=HORIZON_DATA.map(r=>r.label);const horizIt=HORIZON_DATA.map(r=>r.It);const horizSt=HORIZON_DATA.map(r=>r.St);
+  const lambda=0.94;const stEwmaHorizon=[];let ewmaSt=lastHistSt;
+  horizSt.forEach(v=>{ewmaSt=lambda*ewmaSt+(1-lambda)*v;stEwmaHorizon.push(+ewmaSt.toFixed(8));});
+  const sepIdx=histLabels.length-1;const allLabels=[...histLabels,...horizLabels];
+  const nHist=histLabels.length,nHor=horizLabels.length,total=nHist+nHor;
+  const dsItHist=[...histIt,...Array(nHor).fill(null)];
+  const dsStHist=[...histSt,...Array(nHor).fill(null)];
+  const dsItHorizon=[...Array(nHist-1).fill(null),lastHistIt,...horizIt];
+  const dsStEwma=[...Array(nHist-1).fill(null),lastHistSt,...stEwmaHorizon];
+  const dsThreshold=Array(total).fill(S_CRITIQUE_PFE);
+  const pfeTooltip={enabled:true,backgroundColor:'#1c2128',borderColor:'#30363d',borderWidth:1,titleColor:'#e6edf3',bodyColor:'#8b949e',padding:10,cornerRadius:6,callbacks:{title:([{label}])=>label,label:({dataset,parsed})=>parsed.y!==null?` ${dataset.label}: ${fmtChart(parsed.y,6)}`:'' }};
+  newChart('chartRiskIndicator',{type:'line',data:{labels:allLabels,datasets:[{label:'It (Indicateur Brut - Historique)',data:dsItHist,borderColor:'rgba(180,190,200,0.65)',backgroundColor:'transparent',fill:false,tension:.25,pointRadius:0,borderWidth:1.5,spanGaps:false,order:3},{label:'St (Risque Lissé - Historique)',data:dsStHist,borderColor:'#1e90ff',backgroundColor:hex2rgba('#1e90ff',.04),fill:false,tension:.35,pointRadius:0,borderWidth:2.5,spanGaps:false,order:2},{label:'It Prédit (Horizon 30j)',data:dsItHorizon,borderColor:hex2rgba('#bc8cff',.9),backgroundColor:'transparent',fill:false,tension:.2,pointRadius:0,borderWidth:1.5,borderDash:[3,3],spanGaps:false,order:4},{label:'St Prédit (Horizon 30j EWMA)',data:dsStEwma,borderColor:'#ffa657',backgroundColor:'transparent',fill:false,tension:.3,pointRadius:0,borderWidth:2.5,spanGaps:false,order:1},{label:`Seuil Critique (S_critique = ${S_CRITIQUE_PFE})`,data:dsThreshold,borderColor:'#f85149',backgroundColor:'transparent',fill:false,tension:0,pointRadius:0,borderWidth:2,borderDash:[8,5],spanGaps:false,order:5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:pfeTooltip,annotation:{annotations:{seuilLine:{type:'line',yMin:S_CRITIQUE_PFE,yMax:S_CRITIQUE_PFE,borderColor:'#f85149',borderWidth:2,borderDash:[8,5],label:{content:`Seuil Critique (S_critique = ${S_CRITIQUE_PFE})`,display:true,position:'start',color:'#f85149',font:{size:10,weight:'bold'},backgroundColor:'rgba(13,17,23,.85)',padding:{x:6,y:3}}},sepLine:{type:'line',xMin:sepIdx,xMax:sepIdx,borderColor:'rgba(255,255,255,.15)',borderWidth:1.5,borderDash:[5,4],label:{content:'← Historique | Prévisions →',display:true,position:'start',color:'#8b949e',font:{size:9},backgroundColor:'transparent',padding:3}}}}},scales:{x:{grid:{color:'#1e242c'},ticks:{color:'#8b949e',maxRotation:0,maxTicksLimit:12,font:{size:10}},title:{display:true,text:'Date',color:'#8b949e',font:{size:11}}},y:{grid:{color:'#1e242c'},min:0.60,max:1.10,ticks:{color:'#8b949e',stepSize:0.1,callback:v=>v.toFixed(1),font:{size:10}},title:{display:true,text:'Niveau de risque',color:'#8b949e',font:{size:11}}}}}});
+  initLegendToggle();
+
+  const tcritLabels=[],tcritVals=[],tcritColors=[],tcritRaw=[];
+  HORIZON_DATA.forEach(r=>{if(r.Tcrit&&!isNaN(r.Tcrit)&&r.Tcrit>0){tcritLabels.push(r.label);const capped=Math.min(r.Tcrit,5000);tcritVals.push(capped);tcritRaw.push(r.Tcrit);tcritColors.push(r.Tcrit<100?C.crit:r.Tcrit<500?C.warn:'#58a6ff');}});
+  newChart('chartTcrit',{type:'bar',data:{labels:tcritLabels,datasets:[{label:'Tcritique (jours)',data:tcritVals,backgroundColor:tcritColors.map(c=>hex2rgba(c,.7)),borderColor:tcritColors,borderWidth:1.5,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:true,backgroundColor:'#1c2128',borderColor:'#30363d',borderWidth:1,titleColor:'#e6edf3',bodyColor:'#8b949e',padding:10,cornerRadius:6,callbacks:{title:([{dataIndex}])=>tcritLabels[dataIndex],label:({dataIndex})=>` Tcritique: ${fmtNum(tcritRaw[dataIndex],1)} jours`,afterLabel:({dataIndex})=>tcritRaw[dataIndex]>5000?' (valeur > 5000j — tronquée)':''}},annotation:{annotations:{alertLine:{type:'line',yMin:100,yMax:100,borderColor:C.crit,borderWidth:2,borderDash:[6,3],label:{content:'Seuil alerte 100 jours',display:true,position:'start',color:C.crit,font:{size:10,weight:'bold'},backgroundColor:'rgba(13,17,23,.8)',padding:{x:6,y:3}}},alertLine500:{type:'line',yMin:500,yMax:500,borderColor:C.warn,borderWidth:1.5,borderDash:[4,4],label:{content:'500 jours',display:true,position:'end',color:C.warn,font:{size:9},backgroundColor:'rgba(13,17,23,.8)',padding:{x:4,y:2}}}}}},scales:{x:{grid:{color:'#21262d'},ticks:{color:'#8b949e',maxRotation:30}},y:{grid:{color:'#21262d'},ticks:{callback:v=>v>=5000?'>5000':fmtInt(v),color:'#8b949e'},title:{display:true,text:'Jours avant franchissement du seuil critique',color:'#8b949e',font:{size:10}}}}}});
+
+  const alertTbody=document.getElementById('riskAlertTable');
+  if(alertTbody){alertTbody.innerHTML='';HORIZON_DATA.forEach(r=>{const tBadge=r.tendance==='hausse'?'badge-hausse':r.tendance==='baisse/stable'?'badge-baisse':'badge-stable';const tLabel=r.tendance==='hausse'?'↑ Hausse':r.tendance==='baisse/stable'?'↓ Baisse/Stable':'= Stable';const tcritColor=r.Tcrit&&r.Tcrit<100?C.crit:r.Tcrit&&r.Tcrit<500?C.warn:C.ok;const tcritBadge=r.Tcrit&&r.Tcrit<100?'badge-crit':r.Tcrit&&r.Tcrit<500?'badge-warn':'badge-ok';alertTbody.innerHTML+=`<tr><td style="color:var(--mut);font-weight:600">${r.label}</td><td><span class="badge badge-stable">${r.niveau.toUpperCase()}</span></td><td><span class="badge ${tBadge}">${tLabel}</span></td><td style="color:#58a6ff;font-family:monospace">${fmtNum(r.It,7)}</td><td style="color:var(--pur);font-family:monospace">${fmtNum(r.St,7)}</td><td><span class="badge ${r.Tcrit?tcritBadge:'badge-stable'}" style="color:${r.Tcrit?tcritColor:'var(--mut)'}">${r.Tcrit?fmtNum(r.Tcrit,1)+' j':'—'}</span></td></tr>`;});}
+}
+
+document.querySelectorAll('.tab-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const id=b.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');document.getElementById('pane-'+id).classList.add('active');
+    if(id==='overview')buildOverviewCharts();
+    if(id==='predictions'){buildTargetSel();buildPredChart();}
+    if(id==='risks')buildRisks();
+  });
+});
+document.querySelectorAll('.period-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.period-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');activePeriod=b.dataset.p;
+    const activeTab=document.querySelector('.tab-btn.active')?.dataset?.tab;
+    if(activeTab==='overview')buildOverviewCharts();
+    if(activeTab==='risks')buildRisks();
+  });
+});
+document.querySelectorAll('.d-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.d-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');activeDailyPeriod=b.dataset.dp;buildDailyChart();
+  });
+});
+
+async function initApp() {
+  try {
+    await Promise.all([
+      loadTresorerie(),
+      loadPredictions(),
+      loadFuturePredictions(),
+      loadRiskData(),
+    ]);
+    hideApiError();
+    window.CUR  = DATA.at(-1)  || null;
+    window.PREV = DATA.at(-2)  || null;
+    buildKPIs();
+    buildOverviewCharts();
+    initLegendToggle();
+  } catch (err) {
+    showApiError(`Erreur de chargement : ${err.message}. Vérifiez que le backend Flask tourne sur ${API_BASE || 'cette origine'}.`);
+    window.CUR  = null;
+    window.PREV = null;
+    buildKPIs();
+    buildHorizonSection();
+    initLegendToggle();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
+</script>
+</body>
+</html>
